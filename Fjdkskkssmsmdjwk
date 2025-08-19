@@ -1,0 +1,594 @@
+-- Folory Boost Script Modern Pro
+local CoreGui = game:GetService("CoreGui")
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+
+-- Настройки
+local SETTINGS = {
+    JUMP = {
+        POWER = 70,
+        DURATION = 0.5
+    },
+    DASHES = {
+        SMALL = { POWER = 25, DURATION = 0.3 },
+        NORMAL = { POWER = 40, DURATION = 0.5 },
+        MEGA = { POWER = 60, DURATION = 0.7 }
+    },
+    FLY = {
+        DURATION = 2,
+        HEIGHT = 25
+    },
+    JUMP_BOOST = {
+        POWER = 25,
+        BOX_SIZE = Vector3.new(4, 0.5, 4)
+    },
+    SPEED_BOOST = {
+        POWER = 10
+    },
+    VISUALS = {
+        PLATFORM_TRANSPARENCY = 0.5,
+        LANGUAGE = "Russian",
+        RAINBOW_ENABLED = true
+    }
+}
+
+-- Локализация
+local LOCALIZATION = {
+    Russian = {
+        JUMP = "Прыжок",
+        SMALL_DASH = "Маленький рывок",
+        NORMAL_DASH = "Средний рывок",
+        MEGA_DASH = "Мега рывок",
+        FLY = "Полёт (2 сек)",
+        LIFT = "Лифт",
+        MEGA_FLY = "Мега полёт",
+        JUMP_BOOST = "Прыжок буст: ВЫКЛ",
+        SPEED_BOOST = "Скорость буст: ВЫКЛ",
+        FIX = "FIX",
+        RESET = "RESET",
+        SETTINGS = "Настройки",
+        BACK = "Назад",
+        PLATFORM_VIS = "Видимость платформ:",
+        TRANSPARENCY_INPUT = "0-1 (0.5 = 50%)",
+        LANGUAGE = "Язык: Русский",
+        COPY_TELEGRAM = "Скопировать ТГ канал"
+    },
+    English = {
+        JUMP = "Jump",
+        SMALL_DASH = "Small Dash",
+        NORMAL_DASH = "Normal Dash",
+        MEGA_DASH = "Mega Dash",
+        FLY = "Fly (2 sec)",
+        LIFT = "Lift",
+        MEGA_FLY = "Mega Fly",
+        JUMP_BOOST = "Jump Boost: OFF",
+        SPEED_BOOST = "Speed Boost: OFF",
+        FIX = "FIX",
+        RESET = "RESET",
+        SETTINGS = "Settings",
+        BACK = "Back",
+        PLATFORM_VIS = "Platforms visibility:",
+        TRANSPARENCY_INPUT = "0-1 (0.5 = 50%)",
+        LANGUAGE = "Language: English",
+        COPY_TELEGRAM = "Copy TG channel"
+    }
+}
+
+-- Инициализация
+local player = Players.LocalPlayer
+local character = player.Character or player.CharacterAdded:Wait()
+local humanoid = character:WaitForChild("Humanoid")
+
+-- Состояния
+local jumpBoostEnabled = false
+local speedBoostEnabled = false
+local activeParts = {}
+local activeConnections = {}
+
+-- Цвета для градиента
+local COLORS = {
+    DARK = Color3.fromRGB(25, 25, 35),
+    MEDIUM = Color3.fromRGB(40, 40, 50),
+    LIGHT = Color3.fromRGB(60, 60, 70),
+    ACCENT = Color3.fromRGB(0, 150, 255)
+}
+
+-- Создаем GUI
+local gui = Instance.new("ScreenGui")
+gui.Name = "FoloryBoostModernPro"
+gui.Parent = CoreGui
+gui.ResetOnSpawn = false
+
+-- Функция создания градиента
+local function createGradient(parent, rotation)
+    local gradient = Instance.new("UIGradient")
+    gradient.Rotation = rotation or 90
+    gradient.Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, COLORS.DARK),
+        ColorSequenceKeypoint.new(0.5, COLORS.MEDIUM),
+        ColorSequenceKeypoint.new(1, COLORS.DARK)
+    })
+    gradient.Parent = parent
+    return gradient
+end
+
+-- Кнопка активации (Modern стиль с градиентом)
+local icon = Instance.new("TextButton")
+icon.Name = "Icon"
+icon.Size = UDim2.new(0, 55, 0, 55)
+icon.Position = UDim2.new(0, 20, 0.5, -27.5)
+icon.BackgroundColor3 = COLORS.MEDIUM
+icon.Text = "FS"
+icon.TextColor3 = Color3.new(1, 1, 1)
+icon.Font = Enum.Font.GothamBold
+icon.TextSize = 16
+icon.ZIndex = 10
+icon.Parent = gui
+
+-- Градиент для иконки
+createGradient(icon)
+
+-- Закругление кнопки
+local iconCorner = Instance.new("UICorner")
+iconCorner.CornerRadius = UDim.new(0.2, 0)
+iconCorner.Parent = icon
+
+-- Радужная обводка кнопки
+local iconStroke = Instance.new("UIStroke")
+iconStroke.Thickness = 2
+iconStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+iconStroke.Parent = icon
+
+-- Тень для иконки
+local iconShadow = Instance.new("ImageLabel")
+iconShadow.Size = UDim2.new(1, 10, 1, 10)
+iconShadow.Position = UDim2.new(0, -5, 0, -5)
+iconShadow.BackgroundTransparency = 1
+iconShadow.Image = "rbxassetid://5554236805"
+iconShadow.ImageColor3 = Color3.new(0, 0, 0)
+iconShadow.ImageTransparency = 0.8
+iconShadow.ScaleType = Enum.ScaleType.Slice
+iconShadow.SliceScale = 0.05
+iconShadow.Parent = icon
+
+-- Анимация радуги
+task.spawn(function()
+    while true do
+        if SETTINGS.VISUALS.RAINBOW_ENABLED then
+            iconStroke.Color = Color3.fromHSV(tick()%5/5, 1, 1)
+        end
+        task.wait(0.1)
+    end
+end)
+
+-- Главное меню (компактное с прокруткой)
+local mainFrame = Instance.new("Frame")
+mainFrame.Size = UDim2.new(0, 160, 0, 220)
+mainFrame.Position = UDim2.new(0.5, -80, 0.5, -110)
+mainFrame.BackgroundColor3 = COLORS.MEDIUM
+mainFrame.Visible = false
+mainFrame.Parent = gui
+
+-- Градиент для меню
+createGradient(mainFrame)
+
+-- Закругление меню
+local mainFrameCorner = Instance.new("UICorner")
+mainFrameCorner.CornerRadius = UDim.new(0.08, 0)
+mainFrameCorner.Parent = mainFrame
+
+-- Радужная обводка меню
+local mainFrameStroke = Instance.new("UIStroke")
+mainFrameStroke.Thickness = 2
+mainFrameStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+mainFrameStroke.Parent = mainFrame
+
+-- Тень для меню
+local mainFrameShadow = Instance.new("ImageLabel")
+mainFrameShadow.Size = UDim2.new(1, 14, 1, 14)
+mainFrameShadow.Position = UDim2.new(0, -7, 0, -7)
+mainFrameShadow.BackgroundTransparency = 1
+mainFrameShadow.Image = "rbxassetid://5554236805"
+mainFrameShadow.ImageColor3 = Color3.new(0, 0, 0)
+mainFrameShadow.ImageTransparency = 0.8
+mainFrameShadow.ScaleType = Enum.ScaleType.Slice
+mainFrameShadow.SliceScale = 0.05
+mainFrameShadow.ZIndex = -1
+mainFrameShadow.Parent = mainFrame
+
+-- Анимация радуги для меню
+task.spawn(function()
+    while true do
+        if SETTINGS.VISUALS.RAINBOW_ENABLED then
+            mainFrameStroke.Color = Color3.fromHSV(tick()%5/5, 1, 1)
+        end
+        task.wait(0.1)
+    end
+end)
+
+-- Скролл-фрейм
+local scrollFrame = Instance.new("ScrollingFrame")
+scrollFrame.Size = UDim2.new(1, -10, 1, -10)
+scrollFrame.Position = UDim2.new(0, 5, 0, 5)
+scrollFrame.BackgroundTransparency = 1
+scrollFrame.ScrollBarThickness = 4
+scrollFrame.ScrollBarImageColor3 = COLORS.ACCENT
+scrollFrame.CanvasSize = UDim2.new(0, 0, 0, 420)
+scrollFrame.Parent = mainFrame
+
+-- Заголовок
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, -30, 0, 25)
+title.Position = UDim2.new(0, 5, 0, 5)
+title.Text = "FOLORY BOOST PRO"
+title.TextColor3 = Color3.new(1, 1, 1)
+title.BackgroundTransparency = 1
+title.Font = Enum.Font.GothamBold
+title.TextSize = 14
+title.TextXAlignment = Enum.TextXAlignment.Left
+title.Parent = scrollFrame
+
+-- Кнопка настроек
+local settingsButton = Instance.new("TextButton")
+settingsButton.Size = UDim2.new(0, 25, 0, 25)
+settingsButton.Position = UDim2.new(1, -30, 0, 5)
+settingsButton.Text = "⚙"
+settingsButton.BackgroundColor3 = COLORS.LIGHT
+settingsButton.TextColor3 = Color3.new(1, 1, 1)
+settingsButton.Font = Enum.Font.GothamBold
+settingsButton.TextSize = 14
+settingsButton.Parent = scrollFrame
+
+createGradient(settingsButton)
+local settingsCorner = Instance.new("UICorner")
+settingsCorner.CornerRadius = UDim.new(0.1, 0)
+settingsCorner.Parent = settingsButton
+
+-- Функция создания кнопок (Modern стиль)
+local function createButton(parent, text, yPos)
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(1, -10, 0, 32)
+    btn.Position = UDim2.new(0, 5, 0, yPos)
+    btn.Text = text
+    btn.BackgroundColor3 = COLORS.LIGHT
+    btn.TextColor3 = Color3.new(1, 1, 1)
+    btn.Font = Enum.Font.GothamBold
+    btn.TextSize = 12
+    btn.TextWrapped = true
+    btn.AutoButtonColor = false
+    btn.Parent = parent
+    
+    -- Градиент
+    createGradient(btn)
+    
+    -- Закругление
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0.08, 0)
+    corner.Parent = btn
+    
+    -- Обводка
+    local stroke = Instance.new("UIStroke")
+    stroke.Thickness = 1
+    stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+    stroke.Parent = btn
+    
+    -- Анимация наведения
+    btn.MouseEnter:Connect(function()
+        TweenService:Create(btn, TweenInfo.new(0.2), {BackgroundColor3 = COLORS.ACCENT}):Play()
+    end)
+    
+    btn.MouseLeave:Connect(function()
+        TweenService:Create(btn, TweenInfo.new(0.2), {BackgroundColor3 = COLORS.LIGHT}):Play()
+    end)
+    
+    -- Анимация радуги для кнопок
+    if SETTINGS.VISUALS.RAINBOW_ENABLED then
+        task.spawn(function()
+            while btn and btn.Parent do
+                stroke.Color = Color3.fromHSV(tick()%5/5, 1, 1)
+                task.wait(0.1)
+            end
+        end)
+    end
+    
+    return btn
+end
+
+-- Создаем основные кнопки
+local buttons = {
+    jump = createButton(scrollFrame, LOCALIZATION[SETTINGS.VISUALS.LANGUAGE].JUMP, 35),
+    smallDash = createButton(scrollFrame, LOCALIZATION[SETTINGS.VISUALS.LANGUAGE].SMALL_DASH, 72),
+    normalDash = createButton(scrollFrame, LOCALIZATION[SETTINGS.VISUALS.LANGUAGE].NORMAL_DASH, 109),
+    megaDash = createButton(scrollFrame, LOCALIZATION[SETTINGS.VISUALS.LANGUAGE].MEGA_DASH, 146),
+    fly = createButton(scrollFrame, LOCALIZATION[SETTINGS.VISUALS.LANGUAGE].FLY, 183),
+    lift = createButton(scrollFrame, LOCALIZATION[SETTINGS.VISUALS.LANGUAGE].LIFT, 220),
+    megaFly = createButton(scrollFrame, LOCALIZATION[SETTINGS.VISUALS.LANGUAGE].MEGA_FLY, 257),
+    jumpBoost = createButton(scrollFrame, LOCALIZATION[SETTINGS.VISUALS.LANGUAGE].JUMP_BOOST, 294),
+    speedBoost = createButton(scrollFrame, LOCALIZATION[SETTINGS.VISUALS.LANGUAGE].SPEED_BOOST, 331),
+    fix = createButton(scrollFrame, "FIX", 368),
+    reset = createButton(scrollFrame, "RESET", 405)
+}
+
+-- Меню настроек
+local settingsFrame = Instance.new("Frame")
+settingsFrame.Size = UDim2.new(0, 160, 0, 220)
+settingsFrame.Position = UDim2.new(0.5, -80, 0.5, -110)
+settingsFrame.BackgroundColor3 = COLORS.MEDIUM
+settingsFrame.Visible = false
+settingsFrame.Parent = gui
+
+createGradient(settingsFrame)
+local settingsFrameCorner = Instance.new("UICorner")
+settingsFrameCorner.CornerRadius = UDim.new(0.08, 0)
+settingsFrameCorner.Parent = settingsFrame
+
+local settingsFrameStroke = Instance.new("UIStroke")
+settingsFrameStroke.Thickness = 2
+settingsFrameStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+settingsFrameStroke.Parent = settingsFrame
+
+local settingsFrameShadow = Instance.new("ImageLabel")
+settingsFrameShadow.Size = UDim2.new(1, 14, 1, 14)
+settingsFrameShadow.Position = UDim2.new(0, -7, 0, -7)
+settingsFrameShadow.BackgroundTransparency = 1
+settingsFrameShadow.Image = "rbxassetid://5554236805"
+settingsFrameShadow.ImageColor3 = Color3.new(0, 0, 0)
+settingsFrameShadow.ImageTransparency = 0.8
+settingsFrameShadow.ScaleType = Enum.ScaleType.Slice
+settingsFrameShadow.SliceScale = 0.05
+settingsFrameShadow.ZIndex = -1
+settingsFrameShadow.Parent = settingsFrame
+
+task.spawn(function()
+    while true do
+        if SETTINGS.VISUALS.RAINBOW_ENABLED then
+            settingsFrameStroke.Color = Color3.fromHSV(tick()%5/5, 1, 1)
+        end
+        task.wait(0.1)
+    end
+end)
+
+local settingsScroll = Instance.new("ScrollingFrame")
+settingsScroll.Size = UDim2.new(1, -10, 1, -10)
+settingsScroll.Position = UDim2.new(0, 5, 0, 5)
+settingsScroll.BackgroundTransparency = 1
+settingsScroll.ScrollBarThickness = 4
+settingsScroll.ScrollBarImageColor3 = COLORS.ACCENT
+settingsScroll.CanvasSize = UDim2.new(0, 0, 0, 280)
+settingsScroll.Parent = settingsFrame
+
+local settingsTitle = Instance.new("TextLabel")
+settingsTitle.Size = UDim2.new(1, -30, 0, 25)
+settingsTitle.Position = UDim2.new(0, 5, 0, 5)
+settingsTitle.Text = LOCALIZATION[SETTINGS.VISUALS.LANGUAGE].SETTINGS
+settingsTitle.TextColor3 = Color3.new(1, 1, 1)
+settingsTitle.BackgroundTransparency = 1
+settingsTitle.Font = Enum.Font.GothamBold
+settingsTitle.TextSize = 14
+settingsTitle.TextXAlignment = Enum.TextXAlignment.Left
+settingsTitle.Parent = settingsScroll
+
+-- Кнопка назад
+local backButton = createButton(settingsScroll, LOCALIZATION[SETTINGS.VISUALS.LANGUAGE].BACK, 35)
+
+-- Надпись прозрачности
+local transparencyLabel = Instance.new("TextLabel")
+transparencyLabel.Size = UDim2.new(1, -10, 0, 20)
+transparencyLabel.Position = UDim2.new(0, 5, 0, 75)
+transparencyLabel.Text = LOCALIZATION[SETTINGS.VISUALS.LANGUAGE].PLATFORM_VIS
+transparencyLabel.TextColor3 = Color3.new(1, 1, 1)
+transparencyLabel.BackgroundTransparency = 1
+transparencyLabel.Font = Enum.Font.Gotham
+transparencyLabel.TextSize = 12
+transparencyLabel.TextXAlignment = Enum.TextXAlignment.Left
+transparencyLabel.Parent = settingsScroll
+
+-- Поле ввода прозрачности
+local transparencyInput = Instance.new("TextBox")
+transparencyInput.Size = UDim2.new(1, -10, 0, 25)
+transparencyInput.Position = UDim2.new(0, 5, 0, 100)
+transparencyInput.Text = tostring(SETTINGS.VISUALS.PLATFORM_TRANSPARENCY)
+transparencyInput.PlaceholderText = LOCALIZATION[SETTINGS.VISUALS.LANGUAGE].TRANSPARENCY_INPUT
+transparencyInput.TextColor3 = Color3.new(1, 1, 1)
+transparencyInput.BackgroundColor3 = COLORS.LIGHT
+transparencyInput.Font = Enum.Font.Gotham
+transparencyInput.TextSize = 12
+transparencyInput.Parent = settingsScroll
+
+createGradient(transparencyInput)
+local inputCorner = Instance.new("UICorner")
+inputCorner.CornerRadius = UDim.new(0.06, 0)
+inputCorner.Parent = transparencyInput
+
+transparencyInput.FocusLost:Connect(function()
+    local value = tonumber(transparencyInput.Text)
+    if value and value >= 0 and value <= 1 then
+        SETTINGS.VISUALS.PLATFORM_TRANSPARENCY = value
+        for _, part in ipairs(activeParts) do
+            part.Transparency = value
+        end
+    else
+        transparencyInput.Text = tostring(SETTINGS.VISUALS.PLATFORM_TRANSPARENCY)
+    end
+end)
+
+-- Кнопка переключения языка
+local languageButton = createButton(settingsScroll, LOCALIZATION[SETTINGS.VISUALS.LANGUAGE].LANGUAGE, 135)
+
+-- Кнопка копирования Telegram
+local telegramButton = createButton(settingsScroll, LOCALIZATION[SETTINGS.VISUALS.LANGUAGE].COPY_TELEGRAM, 172)
+telegramButton.TextColor3 = Color3.fromRGB(0, 200, 255)
+
+-- Функция создания части
+local function createPart(pos, size)
+    local part = Instance.new("Part")
+    part.Size = size or Vector3.new(4, 1, 4)
+    part.Anchored = true
+    part.CanCollide = true
+    part.Transparency = SETTINGS.VISUALS.PLATFORM_TRANSPARENCY
+    part.CFrame = CFrame.new(pos)
+    part.Parent = workspace
+    table.insert(activeParts, part)
+    return part
+end
+
+-- Функция очистки
+local function clearAll()
+    for _, part in ipairs(activeParts) do
+        part:Destroy()
+    end
+    activeParts = {}
+
+    for _, conn in pairs(activeConnections) do
+        conn:Disconnect()
+    end
+    activeConnections = {}
+end
+
+-- 1. Jump (создает платформу снизу и подкидывает)
+buttons.jump.MouseButton1Click:Connect(function()
+    clearAll()
+    if not character or not character:FindFirstChild("HumanoidRootPart") then return end
+    
+    local root = character.HumanoidRootPart
+    local platform = createPart(root.Position - Vector3.new(0, 3, 0), Vector3.new(4, 1, 4))
+    
+    root.Velocity = Vector3.new(0, SETTINGS.JUMP.POWER, 0)
+    
+    task.delay(SETTINGS.JUMP.DURATION, function()
+        platform:Destroy()
+    end)
+end)
+
+-- 2. Small Dash (создает парт который толкает игрока)
+buttons.smallDash.MouseButton1Click:Connect(function()
+    clearAll()
+    if not character or not character:FindFirstChild("HumanoidRootPart") then return end
+    
+    local root = character.HumanoidRootPart
+    local look = root.CFrame.LookVector
+    
+    local pushPart = createPart(root.Position + look * -3, Vector3.new(3, 5, 1))
+    root.Velocity = look * SETTINGS.DASHES.SMALL.POWER
+    
+    task.delay(SETTINGS.DASHES.SMALL.DURATION, clearAll)
+end)
+
+-- 3. Normal Dash
+buttons.normalDash.MouseButton1Click:Connect(function()
+    clearAll()
+    if not character or not character:FindFirstChild("HumanoidRootPart") then return end
+    
+    local root = character.HumanoidRootPart
+    local look = root.CFrame.LookVector
+    
+    local pushPart = createPart(root.Position + look * -3, Vector3.new(3, 5, 1))
+    root.Velocity = look * SETTINGS.DASHES.NORMAL.POWER
+    
+    task.delay(SETTINGS.DASHES.NORMAL.DURATION, clearAll)
+end)
+
+-- 4. Mega Dash
+buttons.megaDash.MouseButton1Click:Connect(function()
+    clearAll()
+    if not character or not character:FindFirstChild("HumanoidRootPart") then return end
+    
+    local root = character.HumanoidRootPart
+    local look = root.CFrame.LookVector
+    
+    local pushPart = createPart(root.Position + look * -3, Vector3.new(3, 5, 1))
+    root.Velocity = look * SETTINGS.DASHES.MEGA.POWER
+    
+    task.delay(SETTINGS.DASHES.MEGA.DURATION, clearAll)
+end)
+
+-- 5. Fly
+buttons.fly.MouseButton1Click:Connect(function()
+    clearAll()
+    if not character or not character:FindFirstChild("HumanoidRootPart") then return end
+    
+    local root = character.HumanoidRootPart
+    local startTime = tick()
+    
+    activeConnections.fly = RunService.Heartbeat:Connect(function()
+        if not character or not root or tick() - startTime > SETTINGS.FLY.DURATION then
+            clearAll()
+            return
+        end
+        root.Velocity = Vector3.new(0, SETTINGS.FLY.HEIGHT, 0)
+    end)
+end)
+
+-- 6. Lift
+buttons.lift.MouseButton1Click:Connect(function()
+    clearAll()
+    if not character or not character:FindFirstChild("HumanoidRootPart") then return end
+    
+    local root = character.HumanoidRootPart
+    local platform = createPart(root.Position - Vector3.new(0, 3, 0), Vector3.new(6, 1, 6))
+    
+    activeConnections.platformFollow = RunService.Heartbeat:Connect(function()
+        if not character or not root or not platform then
+            clearAll()
+            return
+        end
+        platform.Position = Vector3.new(root.Position.X, platform.Position.Y, root.Position.Z)
+    end)
+    
+    local function movePlatform(up)
+        local targetY = up and (platform.Position.Y + 10) or (platform.Position.Y - 10)
+        local tween = TweenService:Create(
+            platform,
+            TweenInfo.new(up and 2 or 1, Enum.EasingStyle.Quad),
+            {Position = Vector3.new(platform.Position.X, targetY, platform.Position.Z)}
+        )
+        tween:Play()
+    end
+    
+    task.spawn(function()
+        while platform and platform.Parent do
+            movePlatform(true)
+            task.wait(2)
+            movePlatform(false)
+            task.wait(1)
+        end
+    end)
+end)
+
+-- 7. Mega Fly (платформа под ногами в воздухе)
+buttons.megaFly.MouseButton1Click:Connect(function()
+    clearAll()
+    if not character or not character:FindFirstChild("HumanoidRootPart") then return end
+    
+    local root = character.HumanoidRootPart
+    local platform = createPart(root.Position - Vector3.new(0, 3, 0), Vector3.new(6, 1, 6))
+    local startTime = tick()
+    
+    activeConnections.megaFly = RunService.Heartbeat:Connect(function()
+        if not character or not root or tick() - startTime > SETTINGS.FLY.DURATION then
+            clearAll()
+            return
+        end
+        platform.Position = Vector3.new(root.Position.X, root.Position.Y - 3, root.Position.Z)
+    end)
+end)
+
+-- 8. Jump Boost (подкидывает снизу при прыжке)
+buttons.jumpBoost.MouseButton1Click:Connect(function()
+    jumpBoostEnabled = not jumpBoostEnabled
+    buttons.jumpBoost.Text = jumpBoostEnabled and 
+        LOCALIZATION[SETTINGS.VISUALS.LANGUAGE].JUMP_BOOST:gsub("ВЫКЛ", "ВКЛ") or 
+        LOCALIZATION[SETTINGS.VISUALS.LANGUAGE].JUMP_BOOST
+    
+    if jumpBoostEnabled then
+        activeConnections.jumpBoost = humanoid.StateChanged:Connect(function(old, new)
+            if new == Enum.HumanoidStateType.Jumping then
+                local root = character:FindFirstChild("HumanoidRootPart")
+                if root then
+                    local boostPart = createPart(root.Position - Vector3.new(0, 3, 0), SETTINGS.JUMP_BOOST.BOX_SIZE)
+                    root.Velocity = root.Velocity + Vector3.new(0, SETTINGS.JUMP_BOOST.POWER, 0)
+                    task.delay(0.5, function() boostPart:Destroy() end)
+                end
+           
